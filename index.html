@@ -1,0 +1,291 @@
+
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1220">
+  <title>福岡 5天4夜｜手機版單檔地圖＋交通</title>
+  <!-- Leaflet CSS/JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <style>
+    :root {
+      --bg:#0b1220; --fg:#f9fafb; --muted:#93a3b8;
+      --btn:#2563eb; --btn2:#10b981; --card:#0f172a; --border:#22303e;
+      --red:#ef4444; --blue:#3b82f6; --green:#10b981; --purple:#8b5cf6; --orange:#f59e0b;
+      --safe-top: env(safe-area-inset-top); --safe-bottom: env(safe-area-inset-bottom);
+    }
+    html,body { height:100%; margin:0; background:var(--bg); color:var(--fg); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans TC","PingFang TC","Hiragino Sans",Arial,"Microsoft JhengHei",sans-serif; }
+    header { padding: calc(10px + var(--safe-top)) 16px 10px; background:#0a0f1c; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10;}
+    header h1 { font-size:16px; margin:0; line-height:1.2; }
+    main { padding: 10px 12px 0; }
+    .toolbar { display:flex; gap:10px; margin:10px 0; overflow:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .toolbar::-webkit-scrollbar { display:none; }
+    .btn {
+      border:0; border-radius:12px; padding:12px 14px; font-weight:800; font-size:15px; line-height:1;
+      background:var(--btn); color:#fff; white-space:nowrap; flex:0 0 auto;
+      box-shadow:0 6px 16px rgba(37,99,235,.25);
+    }
+    .btn.secondary { background:var(--btn2); color:#03231a; }
+    .btn.ghost { background:#182235; color:#e5e7eb; }
+    .legend { display:flex; gap:6px; flex-wrap:wrap; margin: 8px 0 12px; }
+    .chip { padding:8px 10px; border-radius:999px; color:#fff; font-size:12px; font-weight:900; }
+    .red{ background:var(--red);} .blue{ background:var(--blue);} .green{ background:var(--green);} .purple{ background:var(--purple);} .orange{ background:var(--orange);}
+    .map-wrap { position:relative; border-radius:16px; overflow:hidden; border:1px solid var(--border); }
+    #map { width:100%; height: calc(100vh - 230px - var(--safe-bottom)); }
+    .floating { position:fixed; right:14px; bottom: calc(14px + var(--safe-bottom)); display:flex; flex-direction:column; gap:10px; z-index: 1000; }
+    .fab {
+      width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900;
+      background:#111827; border:1px solid var(--border); color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.35);
+    }
+    .fab:active { transform:scale(.98); }
+    details { background:#0a0f1c; border:1px solid var(--border); border-radius:14px; padding:10px 12px; margin:12px 0; }
+    summary { cursor:pointer; font-weight:900; }
+    .num-marker {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:30px; height:30px; border-radius:50%; color:#fff; font-weight:900; font-size:15px;
+      border:2px solid rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.25);
+    }
+    .tip { color:var(--muted); font-size:13px; margin-top:6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>福岡 5天4夜 </h1>
+  </header>
+
+  <main>
+    <div class="toolbar" id="dayToolbar">
+      <button class="btn ghost" data-day="all">全部</button>
+      <button class="btn red" data-day="Day 1 市區">Day 1</button>
+      <button class="btn blue" data-day="Day 2 太宰府/博多">Day 2</button>
+      <button class="btn green" data-day="Day 3 小倉/門司港">Day 3</button>
+      <button class="btn purple" data-day="Day 4 海濱/購物">Day 4</button>
+      <button class="btn orange" data-day="Day 5 返程">Day 5</button>
+      <button class="btn secondary" id="dlCsv">下載 CSV</button>
+    </div>
+
+    <div class="legend">
+      <span class="chip red">Day 1</span>
+      <span class="chip blue">Day 2</span>
+      <span class="chip green">Day 3</span>
+      <span class="chip purple">Day 4</span>
+      <span class="chip orange">Day 5</span>
+    </div>
+
+    <div class="map-wrap"><div id="map" aria-label="福岡行程"></div></div>
+    <div class="tip">小技巧：用兩指縮放、點標記可開「Google 地圖」路線（大眾運輸/步行）。</div>
+
+    <details>
+      <summary>每天要搭乘的交通工具（快速查看）</summary>
+      <ul>
+        <li><strong>Day 1</strong>：空港線（機場→天神）、市區步行</li>
+        <li><strong>Day 2</strong>：西鐵天神大牟田線（至二日市）→ 西鐵太宰府線（至太宰府）；回程接地鐵空港線至祇園/天神</li>
+        <li><strong>Day 3</strong>：地鐵空港線（天神↔博多）→ 新幹線（博多↔小倉）→ JR鹿兒島本線（小倉↔門司港）</li>
+        <li><strong>Day 4</strong>：西鐵巴士（天神↔百道）→ 地鐵空港線（唐人町/大濠公園↔博多↔天神）</li>
+        <li><strong>Day 5</strong>：地鐵空港線（天神↔福岡機場）</li>
+      </ul>
+    </details>
+  </main>
+
+  <!-- Floating buttons -->
+  <div class="floating">
+    <button class="fab" id="locate" title="定位我">📍</button>
+    <button class="fab" id="fitAll" title="顯示所有路線">🗺️</button>
+  </div>
+
+  <script>
+    // ===== Data =====
+    const rows = [
+      {"day":"Day 1 市區","order":1,"from":"福岡天神日航都市飯店","to":"天神地下街","transport":"步行","lat":33.5902,"lon":130.4017},
+      {"day":"Day 1 市區","order":2,"from":"天神地下街","to":"中洲屋台","transport":"步行","lat":33.5926,"lon":130.4106},
+
+      {"day":"Day 2 太宰府/博多","order":1,"from":"福岡天神日航都市飯店","to":"太宰府天滿宮","transport":"西鐵天神大牟田線→二日市轉太宰府線","lat":33.5207,"lon":130.5361},
+      {"day":"Day 2 太宰府/博多","order":2,"from":"太宰府天滿宮","to":"九州國立博物館","transport":"步行","lat":33.5216,"lon":130.5368},
+      {"day":"Day 2 太宰府/博多","order":3,"from":"太宰府","to":"櫛田神社（祇園站）","transport":"西鐵返回天神→地鐵空港線至祇園站","lat":33.5932,"lon":130.4144},
+      {"day":"Day 2 太宰府/博多","order":4,"from":"櫛田神社","to":"博多町家館","transport":"步行","lat":33.5934,"lon":130.4149},
+      {"day":"Day 2 太宰府/博多","order":5,"from":"祇園/博多","to":"天神飯店","transport":"地鐵空港線回天神","lat":33.5899,"lon":130.4013},
+
+      {"day":"Day 3 小倉/門司港","order":1,"from":"天神飯店","to":"博多站","transport":"地鐵空港線","lat":33.5891,"lon":130.4206},
+      {"day":"Day 3 小倉/門司港","order":2,"from":"博多站","to":"小倉站/小倉城","transport":"新幹線（約15–20分）→步行","lat":33.8846,"lon":130.8756},
+      {"day":"Day 3 小倉/門司港","order":3,"from":"小倉城","to":"旦過市場","transport":"步行","lat":33.8857,"lon":130.8752},
+      {"day":"Day 3 小倉/門司港","order":4,"from":"小倉","to":"門司港懷舊區","transport":"JR鹿兒島本線（約15分）","lat":33.9435,"lon":130.9582},
+      {"day":"Day 3 小倉/門司港","order":5,"from":"門司港","to":"博多站→天神飯店","transport":"JR回博多→地鐵空港線回天神","lat":33.5899,"lon":130.4013},
+
+      {"day":"Day 4 海濱/購物","order":1,"from":"天神飯店","to":"百道海濱公園","transport":"西鐵巴士（約20分）","lat":33.5930,"lon":130.3513},
+      {"day":"Day 4 海濱/購物","order":2,"from":"百道海濱公園","to":"福岡塔","transport":"步行","lat":33.5932,"lon":130.3510},
+      {"day":"Day 4 海濱/購物","order":3,"from":"福岡塔","to":"大濠公園","transport":"地鐵（唐人町/大濠公園站）","lat":33.5866,"lon":130.3762},
+      {"day":"Day 4 海濱/購物","order":4,"from":"大濠公園","to":"福岡市美術館","transport":"步行","lat":33.5855,"lon":130.3768},
+      {"day":"Day 4 海濱/購物","order":5,"from":"大濠公園/美術館","to":"博多阪急/KITTE","transport":"地鐵至博多站","lat":33.5895,"lon":130.4209},
+      {"day":"Day 4 海濱/購物","order":6,"from":"博多站","to":"天神飯店","transport":"地鐵空港線回天神","lat":33.5899,"lon":130.4013},
+
+      {"day":"Day 5 返程","order":1,"from":"天神飯店","to":"福岡機場","transport":"地鐵空港線（約11分）","lat":33.5859,"lon":130.4510},
+    ];
+
+    const dayColors = {
+      "Day 1 市區":"#ef4444",
+      "Day 2 太宰府/博多":"#3b82f6",
+      "Day 3 小倉/門司港":"#10b981",
+      "Day 4 海濱/購物":"#8b5cf6",
+      "Day 5 返程":"#f59e0b"
+    };
+
+    // ===== CSV download =====
+    function rowsToCSV(rows) {
+      const headers = Object.keys(rows[0]);
+      const escape = (v) => {
+        const s = String(v ?? "");
+        return (s.includes(',') || s.includes('"') || s.includes('\n'))
+          ? '"' + s.replace(/"/g, '""') + '"'
+          : s;
+      };
+      const lines = [headers.join(',')].concat(rows.map(r => headers.map(h => escape(r[h])).join(',')));
+      return lines.join('\n');
+    }
+    document.getElementById('dlCsv').addEventListener('click', () => {
+      const csv = rowsToCSV(rows);
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'fukuoka_transport_plan.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    });
+
+    // ===== Leaflet init =====
+    const hotel = { lat: 33.5899, lon: 130.4013, name: "天神飯店" };
+    const map = L.map('map', { zoomControl: true, tap: true }).setView([hotel.lat, hotel.lon], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    // Group by day
+    const byDay = rows.reduce((acc, r) => ((acc[r.day] = acc[r.day] || []).push(r), acc), {});
+    const layers = {};
+    const bounds = [];
+
+    function numIcon(n, color) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="num-marker" style="background:${color}">${n}</div>`,
+        iconSize: [30,30],
+        iconAnchor: [15,15]
+      });
+    }
+
+    function gmLink(origin, dest, mode) {
+      const base = "https://www.google.com/maps/dir/?api=1";
+      const o = `&origin=${encodeURIComponent(origin.lat + "," + origin.lon)}`;
+      const d = `&destination=${encodeURIComponent(dest.lat + "," + dest.lon)}`;
+      const m = `&travelmode=${mode}`; // driving, walking, bicycling, transit
+      return base + o + d + m;
+    }
+
+    // Try to use geolocation as origin in popups
+    let userLoc = null;
+    function getOrigin() {
+      return userLoc || hotel;
+    }
+
+    Object.keys(byDay).forEach(day => {
+      const color = dayColors[day] || "#3b82f6";
+      const group = L.layerGroup();
+      const pts = [];
+      const sorted = byDay[day].slice().sort((a,b) => a.order - b.order);
+
+      sorted.forEach(step => {
+        const lat = step.lat, lon = step.lon;
+        const latlng = [lat, lon];
+        pts.push(latlng); bounds.push(latlng);
+
+        const origin = () => getOrigin();
+        const dest = {lat, lon};
+
+        const popup = () => {
+          const o = origin();
+          const mTransit = gmLink(o, dest, "transit");
+          const mWalk = gmLink(o, dest, "walking");
+          return `<b>${escapeHtml(step.from)} ➜ ${escapeHtml(step.to)}</b><br/>
+                  交通：${escapeHtml(step.transport)}<br/>
+                  <small>${escapeHtml(day)} #${step.order}</small><br/>
+                  <a href="${mTransit}" target="_blank" rel="noopener">Google地圖（大眾運輸）</a> · 
+                  <a href="${mWalk}" target="_blank" rel="noopener">步行路線</a>`;
+        };
+
+        L.marker(latlng, { icon: numIcon(step.order, color) })
+          .bindPopup(popup, { maxWidth: 260 })
+          .bindTooltip(`${day} #${step.order}: ${step.to}`)
+          .addTo(group);
+      });
+
+      if (pts.length >= 2) {
+        L.polyline(pts, { color, weight: 5, opacity: .85 }).addTo(group);
+      }
+      group.addTo(map);
+      layers[day] = group;
+    });
+
+    function fitAll() {
+      const bb = L.latLngBounds(bounds);
+      map.fitBounds(bb.pad(0.08));
+    }
+    fitAll();
+
+    // Day filter buttons
+    const dayToolbar = document.getElementById('dayToolbar');
+    dayToolbar.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-day]');
+      if (!btn) return;
+      const day = btn.getAttribute('data-day');
+      if (day === 'all') {
+        Object.values(layers).forEach(l => l.addTo(map));
+        fitAll();
+      } else {
+        Object.keys(layers).forEach(k => {
+          map.removeLayer(layers[k]);
+        });
+        layers[day].addTo(map);
+        // fit to that day
+        const pts = byDay[day].map(r => [r.lat, r.lon]);
+        const bb = L.latLngBounds(pts);
+        map.fitBounds(bb.pad(0.1));
+      }
+    });
+
+    // Floating buttons
+    document.getElementById('fitAll').addEventListener('click', fitAll);
+
+    // Locate Me
+    const locateBtn = document.getElementById('locate');
+    let locateMarker = null;
+    locateBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        alert('此裝置不支援定位，將使用飯店位置作為起點。');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition((pos) => {
+        userLoc = { lat: pos.coords.latitude, lon: pos.coords.longitude, name: "我的位置" };
+        if (locateMarker) { map.removeLayer(locateMarker); }
+        locateMarker = L.circleMarker([userLoc.lat, userLoc.lon], { radius: 8, color: '#22d3ee', fillColor:'#22d3ee', fillOpacity:0.9 })
+          .bindTooltip("我的位置", {permanent:false})
+          .addTo(map);
+        map.setView([userLoc.lat, userLoc.lon], 14);
+      }, (err) => {
+        console.log(err);
+        alert('無法取得定位，將以飯店為起點。');
+      }, { enableHighAccuracy:true, timeout:8000, maximumAge:30000 });
+    });
+
+    // Helpers
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[c]));
+    }
+  </script>
+</body>
+</html>
